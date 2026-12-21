@@ -11,7 +11,7 @@ pipeline {
         stage('Install Dependencies and Run Tests') {
             steps {
                 sh 'npm ci'
-                sh 'npm lint'
+                sh 'npm run lint'
             }
         }
 
