@@ -25,12 +25,28 @@ pipeline {
         //     }
         // }
 
-        stage('validate Git Tag') {
+        stage('Validate & Resolve Tag') {
             steps {
                 script {
-                    if (!params.GIT_TAG?.trim()) {
-                        error "GIT_TAG parameter is required."
+                    // 1. Check manual parameter first
+                    def resolvedTag = params.GIT_TAG?.trim()
+
+                    // 2. Fallback to automatic Multibranch tag trigger (TAG_NAME)
+                    if (!resolvedTag && env.TAG_NAME) {
+                        resolvedTag = env.TAG_NAME.trim()
                     }
+
+                    // 3. Fallback to standard Pipeline webhook ref (refs/tags/v1.0.0)
+                    if (!resolvedTag && env.GIT_BRANCH?.startsWith('refs/tags/')) {
+                        resolvedTag = env.GIT_BRANCH.replaceFirst('refs/tags/', '').trim()
+                    }
+
+                    if (!resolvedTag) {
+                        error("BUILD BLOCKED: Trunk-Based Development policy requires a Git tag (via GIT_TAG parameter or tag push).")
+                    }
+
+                    env.IMAGE_TAG = resolvedTag
+                    echo "Resolved Git Tag: ${env.IMAGE_TAG}"
                 }
             }
         }
