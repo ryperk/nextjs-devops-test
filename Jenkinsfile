@@ -7,6 +7,14 @@ pipeline {
     }
 
     stages {
+
+        stage('Install Dependencies and Run Tests') {
+            steps {
+                sh 'npm ci'
+                sh 'npm test'
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
