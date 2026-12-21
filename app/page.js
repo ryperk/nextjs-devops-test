@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Image from "next/image";
+import DateComponent from "./components/DateComponent";
 
 export default function Home() {
   return (
@@ -13,6 +15,9 @@ export default function Home() {
           priority
         />
         <h1 className="text-3xl font-bold">Succesfully deployed!</h1>
+        <Suspense fallback={<p>Loading current date and time…</p>}>
+          <DateComponent />
+        </Suspense>
       </main>
     </div>
   );
