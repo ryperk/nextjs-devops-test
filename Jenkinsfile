@@ -61,7 +61,7 @@ pipeline {
                         doGenerateSubmoduleConfigurations: false,
                         extensions: [],
                         userRemoteConfigs: [[
-                            url: 'https://github.com',
+                            url: 'https://github.com/ryperk/nextjs-devops-test.git',
                             refspec: '+refs/tags/*:refs/remotes/origin/tags/${cleanTag}'
                         ]]
                     ])
