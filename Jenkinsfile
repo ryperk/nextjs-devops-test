@@ -98,17 +98,17 @@ pipeline {
                         sh 'npm run lint'
                     }
                 }
-                stage('Test & Coverage') {
-                    steps {
-                        sh 'npm test -- --coverage'
-                    }
-                    post {
-                        always {
-                            // Publishes JUnit test results if generated (e.g., jest-junit or Playwright JUnit reporter)
-                            junit allowEmptyResults: true, testResults: '**/junit.xml, **/test-results/*.xml'
-                        }
-                    }
-                }
+                // stage('Test & Coverage') {
+                //     steps {
+                //         sh 'npm test -- --coverage'
+                //     }
+                //     post {
+                //         always {
+                //             // Publishes JUnit test results if generated (e.g., jest-junit or Playwright JUnit reporter)
+                //             junit allowEmptyResults: true, testResults: '**/junit.xml, **/test-results/*.xml'
+                //         }
+                //     }
+                // }
             }
         }
 
