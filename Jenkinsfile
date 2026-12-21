@@ -51,22 +51,18 @@ pipeline {
             }
         }
 
-        stage('Checkout Tag'){
+	    stage('Checkout Tag') {
             steps {
-                script {
-                    def cleanTag = params.GIT_TAG.trim()
-                    checkout([
-                        $class: 'GitSCM',
-                        branches: [[name: "refs/tags/${cleanTag}"]],
-                        doGenerateSubmoduleConfigurations: false,
-                        extensions: [],
-                        userRemoteConfigs: [[
-                            url: 'https://github.com/ryperk/nextjs-devops-test.git',
-                            refspec: '+refs/tags/*:refs/remotes/origin/tags/${cleanTag}'
-                        ]]
-                    ])
-                    env.IMAGE_TAG = cleanTag
-                }
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: "refs/tags/${env.IMAGE_TAG}"]],
+                    doGenerateSubmoduleConfigurations: false,
+                    extensions: [],
+                    userRemoteConfigs: [[
+                        url: 'https://github.com/ryperk/nextjs-devops-test.git',
+                        refspec: "+refs/tags/${env.IMAGE_TAG}:refs/remotes/origin/tags/${env.IMAGE_TAG}"
+                    ]]
+                ])
             }
         }
 
