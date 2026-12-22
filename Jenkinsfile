@@ -11,7 +11,6 @@ pipeline {
 
     environment {
         IMAGE_NAME = "nextjs-devops-test"
-        IMAGE_TAG = "${GIT_TAG}"
         APP_NAME = "nextjs-devops-test"
 
     }
@@ -22,65 +21,6 @@ pipeline {
         //     steps {
         //         sh 'npm ci'
         //         sh 'npm run lint'
-        //     }
-        // }
-
-        stage('Validate & Resolve Tag') {
-            steps {
-                script {
-                    // 1. Check manual parameter first
-                    def resolvedTag = params.GIT_TAG?.trim()
-
-                    // 2. Fallback to automatic Multibranch tag trigger (TAG_NAME)
-                    if (!resolvedTag && env.TAG_NAME) {
-                        resolvedTag = env.TAG_NAME.trim()
-                    }
-
-                    // 3. Fallback to standard Pipeline webhook ref (refs/tags/v1.0.0)
-                    if (!resolvedTag && env.GIT_BRANCH?.startsWith('refs/tags/')) {
-                        resolvedTag = env.GIT_BRANCH.replaceFirst('refs/tags/', '').trim()
-                    }
-
-                    if (!resolvedTag) {
-                        error("BUILD BLOCKED: Trunk-Based Development policy requires a Git tag (via GIT_TAG parameter or tag push).")
-                    }
-
-                    env.IMAGE_TAG = resolvedTag
-                    echo "Resolved Git Tag: ${env.IMAGE_TAG}"
-                }
-            }
-        }
-
-	    stage('Checkout Tag') {
-            steps {
-                checkout([
-                    $class: 'GitSCM',
-                    branches: [[name: "refs/tags/${env.IMAGE_TAG}"]],
-                    doGenerateSubmoduleConfigurations: false,
-                    extensions: [],
-                    userRemoteConfigs: [[
-                        url: 'https://github.com/ryperk/nextjs-devops-test.git',
-                        refspec: "+refs/tags/${env.IMAGE_TAG}:refs/remotes/origin/tags/${env.IMAGE_TAG}"
-                    ]]
-                ])
-            }
-        }
-
-        // stage('Build Docker Image') {
-        //     steps {
-        //         sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
-        //     }
-        // }
-        // stage('Load into Minikube') {
-        //     steps {
-        //         sh "minikube image load ${IMAGE_NAME}:${IMAGE_TAG}"
-        //     }
-        // }
-        // stage('Deploy to Minikube') {
-        //     steps {
-        //         sh "kubectl apply -f deployment.yaml"
-        //         sh "kubectl set image deployment/nextjs-devops-test nextjs-devops-test=${IMAGE_NAME}:${IMAGE_TAG}"
-        //         sh "kubectl rollout status deployment/nextjs-devops-test"
         //     }
         // }
 
@@ -115,6 +55,50 @@ pipeline {
         stage('Verify Next.js Build') {
             steps {
                 sh 'npm run build'
+            }
+        }
+
+        stage('Validate & Resolve Tag') {
+            steps {
+                script {
+                    // 1. Check manual parameter first
+                    def resolvedTag = params.GIT_TAG?.trim()
+
+                    // 2. Fallback to automatic Multibranch tag trigger (TAG_NAME)
+                    if (!resolvedTag && env.TAG_NAME) {
+                        resolvedTag = env.TAG_NAME.trim()
+                    }
+
+                    // 3. Fallback to standard Pipeline webhook ref (refs/tags/v1.0.0)
+                    if (!resolvedTag && env.GIT_BRANCH?.startsWith('refs/tags/')) {
+                        resolvedTag = env.GIT_BRANCH.replaceFirst('refs/tags/', '').trim()
+                    }
+
+                    if (!resolvedTag) {
+                        error("BUILD BLOCKED: Trunk-Based Development policy requires a Git tag (via GIT_TAG parameter or tag push).")
+                    }
+
+                    env.IMAGE_TAG = resolvedTag
+                    echo "Resolved Git Tag: ${env.IMAGE_TAG}"
+                }
+            }
+        }
+
+        stage('Create & Push Git Tag') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'github-credentials', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')]) {
+                    sh '''
+                        REPO_URL="https://${GIT_USER}:${GIT_TOKEN}@github.com/ryperk/nextjs-devops-test.git"
+                        if git ls-remote --exit-code --tags "$REPO_URL" "refs/tags/$IMAGE_TAG" > /dev/null; then
+                            echo "Tag $IMAGE_TAG already exists on remote, skipping tag creation."
+                        else
+                            git config user.name "Jenkins"
+                            git config user.email "jenkins@localhost"
+                            git tag -a "$IMAGE_TAG" -m "Release $IMAGE_TAG (Jenkins build #$BUILD_NUMBER)"
+                            git push "$REPO_URL" "refs/tags/$IMAGE_TAG"
+                        fi
+                    '''
+                }
             }
         }
 
