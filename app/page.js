@@ -15,7 +15,7 @@ export default function Home() {
           priority
         />
         <h1 className="text-3xl font-bold">Succesfully deployed!</h1>
-        <Suspense fallback={<p>Loading current date and time…</p>}>
+        <Suspense fallback={<p>Loading current date and time client-side...</p>}>
           <DateComponent />
         </Suspense>
       </main>
