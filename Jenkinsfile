@@ -5,15 +5,13 @@ pipeline {
         string(
             name: 'GIT_TAG',
             defaultValue: '',
-            description: 'REQUIRED: Specify the Git tag to build and deploy.'
+            description: 'OPTIONAL: Git tag to build and deploy. Leave empty to build the current branch/commit.'
         )
     }
 
     environment {
         IMAGE_NAME = "nextjs-devops-test"
-        IMAGE_TAG = "${GIT_TAG}"
         APP_NAME = "nextjs-devops-test"
-
     }
 
     stages {
@@ -25,7 +23,7 @@ pipeline {
         //     }
         // }
 
-        stage('Validate & Resolve Tag') {
+        stage('Resolve Image Tag') {
             steps {
                 script {
                     // 1. Check manual parameter first
@@ -41,17 +39,24 @@ pipeline {
                         resolvedTag = env.GIT_BRANCH.replaceFirst('refs/tags/', '').trim()
                     }
 
-                    if (!resolvedTag) {
-                        error("BUILD BLOCKED: Trunk-Based Development policy requires a Git tag (via GIT_TAG parameter or tag push).")
+                    if (resolvedTag) {
+                        env.GIT_TAG_RESOLVED = resolvedTag
+                        env.IMAGE_TAG = resolvedTag
+                        echo "Resolved Git Tag: ${env.IMAGE_TAG}"
+                    } else {
+                        // 4. No tag: build the checked-out commit, tag image with short SHA
+                        def sha = sh(script: 'git rev-parse --short HEAD 2>/dev/null || true', returnStdout: true).trim()
+                        env.IMAGE_TAG = sha ?: "build-${env.BUILD_NUMBER}"
+                        echo "No Git tag provided. Using image tag: ${env.IMAGE_TAG}"
                     }
-
-                    env.IMAGE_TAG = resolvedTag
-                    echo "Resolved Git Tag: ${env.IMAGE_TAG}"
                 }
             }
         }
 
-	    stage('Checkout Tag') {
+        stage('Checkout Tag') {
+            when {
+                expression { env.GIT_TAG_RESOLVED }
+            }
             steps {
                 checkout([
                     $class: 'GitSCM',
@@ -102,19 +107,19 @@ pipeline {
 
         stage('Build Docker Image X') {
             steps {
-                sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
+                sh "docker build -t ${IMAGE_NAME}:${env.IMAGE_TAG} ."
             }
         }
 
         stage('Load into Minikube') {
             steps {
-                sh "minikube image load ${IMAGE_NAME}:${IMAGE_TAG}"
+                sh "minikube image load ${IMAGE_NAME}:${env.IMAGE_TAG}"
             }
         }
 
         stage('Deploy to Kubernetes') {
             steps {
-                sh "kubectl set image deployment/${APP_NAME} ${APP_NAME}=${IMAGE_NAME}:${IMAGE_TAG}"
+                sh "kubectl set image deployment/${APP_NAME} ${APP_NAME}=${IMAGE_NAME}:${env.IMAGE_TAG}"
                 sh "kubectl rollout status deployment/${APP_NAME}"
             }
         }
