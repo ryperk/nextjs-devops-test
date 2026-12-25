@@ -20,7 +20,7 @@ export default function DateComponent() {
 
     return (
         <div>
-            <p>Current Date and Time: {currentDate ?? "…"}</p>
+            <p>Current Date and Time Client Side: {currentDate ?? "…"}</p>
         </div>
     );
 }
